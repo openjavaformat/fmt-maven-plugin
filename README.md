@@ -261,11 +261,11 @@ You can pass parameters via standard `-D` syntax.
 
 ### Requirements
 
-Maven has to run on JDK 21 or newer: open-java-format is compiled for Java 21, and the plugin formats in a JVM started from the same JDK.
+Maven has to run on JDK 17 or newer, and the `open-java-format` version you name decides the rest, since the plugin formats in a JVM started from the same JDK: 21.x needs JDK 21 or newer, and the 17 line, 17.x, runs on JDK 17 and newer.
 
 ### Building
 
-`mvn verify` on JDK 21 runs the unit tests and the integration tests, the projects in `src/test/resources`.
+`mvn verify` runs the unit tests and the integration tests, the projects in `src/test/resources`, with the formatter's 17 line, which runs on JDK 17 and newer. `-P open-java-format-21` runs them with the 21 line instead, on JDK 21 or newer. CI runs the 17 line on JDK 17 and the 21 line on JDK 21 and 25, and [follow-releases.yml](.github/workflows/follow-releases.yml) moves each line in `pom.xml` to its latest release.
 
 ### Releasing
 

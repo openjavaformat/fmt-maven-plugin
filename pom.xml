@@ -71,13 +71,24 @@
   </scm>
 
   <properties>
-    <!-- open-java-format is compiled for Java 21, so the plugin cannot run on anything older. -->
-    <java.version>21</java.version>
+    <!--
+      The plugin runs on JDK 17 and later. The formatter a build names decides the JDK it needs:
+      open-java-format 17.x runs on JDK 17 and later, 21.x on JDK 21 and later.
+    -->
+    <java.version>17</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.build.outputTimestamp>1758111025</project.build.outputTimestamp>
     <maven.version>3.10.2</maven.version>
-    <!-- The version the plugin is compiled and tested against. Builds that use the plugin name their own. -->
-    <open-java-format.version>21.0.2</open-java-format.version>
+    <!--
+      The formatter the plugin is tested with, one version per line: the 17 line on JDK 17 and later,
+      the 21 line on JDK 21 and later. The open-java-format-17 and open-java-format-21 profiles pick one,
+      and CI runs both; follow-releases.yml moves each to the latest release of its line. Without a
+      profile the plugin is compiled and tested against the 17 line, which runs on every JDK the plugin
+      does. Builds that use the plugin name their own version.
+    -->
+    <open-java-format-17.version>17.1.0</open-java-format-17.version>
+    <open-java-format-21.version>21.1.2</open-java-format-21.version>
+    <open-java-format.version>${open-java-format-17.version}</open-java-format.version>
     <!-- What JReleaser does: deploy to Maven Central, unless the github-release profile below is active. -->
     <jreleaser.central.deploy>ALWAYS</jreleaser.central.deploy>
     <jreleaser.github.release>false</jreleaser.github.release>
@@ -183,6 +194,11 @@
         <version>3.16.0</version>
         <configuration>
           <goalPrefix>fmt</goalPrefix>
+          <!--
+            Maven 4 does not load the plugin on a JDK older than this. "auto" takes the version from the
+            classes of open-java-format too, so with a 21.x there it would be 21.
+          -->
+          <requiredJavaVersion>${java.version}</requiredJavaVersion>
           <skipErrorNoDescriptorsFound>true</skipErrorNoDescriptorsFound>
         </configuration>
         <executions>
@@ -323,6 +339,22 @@
   </build>
 
   <profiles>
+    <!--
+      Profiles rather than -Dopen-java-format.version: the integration tests take the version from the
+      POM's properties, and a -D does not reach them.
+    -->
+    <profile>
+      <id>open-java-format-17</id>
+      <properties>
+        <open-java-format.version>${open-java-format-17.version}</open-java-format.version>
+      </properties>
+    </profile>
+    <profile>
+      <id>open-java-format-21</id>
+      <properties>
+        <open-java-format.version>${open-java-format-21.version}</open-java-format.version>
+      </properties>
+    </profile>
     <!--
       The draft GitHub release, for the job in release.yml that runs once the plugin is on Maven
       Central: `mvn -P github-release jreleaser:release` releases the jar in target/ and deploys nothing.

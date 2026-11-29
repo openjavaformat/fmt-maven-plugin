@@ -17,3 +17,7 @@ updates:
     target-branch: "main"
     cooldown:
       default-days: 7
+    ignore:
+      # follow-releases.yml moves both of the formatter's lines that the tests use, each to the latest
+      # release of its own line. Dependabot knows one version only and would move the 17 line to 21.x.
+      - dependency-name: "dev.openjavaformat:open-java-format"
