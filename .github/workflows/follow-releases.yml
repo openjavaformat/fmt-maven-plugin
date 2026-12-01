@@ -1,10 +1,13 @@
 name: Follow releases
 
-# The README's examples name the latest release of open-java-format and of the plugin itself. Once
-# an hour this compares each with the latest GitHub release of openjavaformat/<artifact>. When a new
-# release is out, the README is changed on the branch follow-releases/<artifact>, and a pull request
+# The README's examples name the latest release of open-java-format and of the plugin itself, and
+# pom.xml the version of each formatter line the tests use: the 17 line and the 21 line. Once an hour
+# this compares each with the highest published GitHub release of openjavaformat/<artifact> in that
+# line, not with the one GitHub marks Latest: a 17.x release is never marked so. When a new release
+# is out, the files are changed on the branch follow-releases/<artifact>[-<line>], and a pull request
 # for it is opened, approved and set to merge once build passes, the way Dependabot's are: main
-# takes no direct pushes.
+# takes no direct pushes. A new 21.x moves the README and the tests together, so the README names it
+# only once the plugin passed its tests with it.
 #
 # BOT_PAT pushes the branch, opens the pull request and turns on auto-merge: a push or a pull request
 # made with the workflow's own token starts no workflow runs, so build would never run on the pull
@@ -20,15 +23,29 @@ permissions: {}
 
 jobs:
   bump:
-    name: Bump ${{ matrix.artifact }}
+    name: Bump ${{ matrix.artifact }}${{ matrix.line && format(' {0}.x', matrix.line) || '' }}
     runs-on: ubuntu-latest
     permissions:
-      contents: read # check out the README
+      contents: read # check out the README and pom.xml
       pull-requests: write # approve the pull request
     strategy:
       fail-fast: false
       matrix:
-        artifact: [open-java-format, fmt-maven-plugin]
+        include:
+          # line: the first number of the releases to follow, or '' for all of them.
+          # readme: whether the README's examples name it. property: the pom.xml property, if any.
+          - artifact: open-java-format
+            line: '21'
+            readme: true
+            property: open-java-format-21.version
+          - artifact: open-java-format
+            line: '17'
+            readme: false
+            property: open-java-format-17.version
+          - artifact: fmt-maven-plugin
+            line: ''
+            readme: true
+            property: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,42 +55,71 @@ jobs:
         shell: bash
         env:
           ARTIFACT: ${{ matrix.artifact }}
+          LINE: ${{ matrix.line }}
+          README: ${{ matrix.readme }}
+          PROPERTY: ${{ matrix.property }}
           GH_TOKEN: ${{ github.token }}
           BOT_PAT: ${{ secrets.BOT_PAT }}
         run: |
-          # Every example names the version on the line after <artifactId>$ARTIFACT</artifactId>.
-          current=$(sed -n "/<artifactId>$ARTIFACT<\/artifactId>/{n;s/.*<version>\(.*\)<\/version>.*/\1/p;q}" README.md)
-          release=$(gh release view --repo "openjavaformat/$ARTIFACT" --json tagName,publishedAt)
-          latest=$(jq -r .tagName <<< "$release")
-          published=$(jq -r '.publishedAt[:10]' <<< "$release")
-          # The latest release is the one published last, and a fix for an older line can come out
-          # after a newer line started: only a higher version number is a bump.
+          # The highest published release of the line. Not the latest by date: a fix for an older line
+          # can come out after a newer line started.
+          releases=$(gh release list --repo "openjavaformat/$ARTIFACT" --exclude-drafts --exclude-pre-releases \
+            --limit 100 --json tagName,publishedAt)
+          latest=$(jq -r --arg prefix "${LINE:+$LINE.}" '.[].tagName | select(startswith($prefix))' <<< "$releases" |
+            sort -V | tail -n 1)
+          if [ -z "$latest" ]; then
+            echo "openjavaformat/$ARTIFACT has no ${LINE:+$LINE.x }release yet."
+            exit 0
+          fi
+          published=$(jq -r --arg tag "$latest" '.[] | select(.tagName == $tag) | .publishedAt[:10]' <<< "$releases")
+
+          if [ -n "$PROPERTY" ]; then
+            current=$(sed -n "s/.*<$PROPERTY>\(.*\)<\/$PROPERTY>.*/\1/p" pom.xml)
+          else
+            # Every example names the version on the line after <artifactId>$ARTIFACT</artifactId>.
+            current=$(sed -n "/<artifactId>$ARTIFACT<\/artifactId>/{n;s/.*<version>\(.*\)<\/version>.*/\1/p;q}" README.md)
+          fi
+          # Only a higher version number is a bump.
           newer=$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)
           if [ "$latest" = "$current" ] || [ "$newer" != "$latest" ]; then
             echo "Already on $current; the latest release is $latest."
             exit 0
           fi
 
-          sed -i "/<artifactId>$ARTIFACT<\/artifactId>/{n;s/<version>.*<\/version>/<version>$latest<\/version>/}" README.md
+          if [ "$README" = true ]; then
+            sed -i "/<artifactId>$ARTIFACT<\/artifactId>/{n;s/<version>.*<\/version>/<version>$latest<\/version>/}" README.md
+          fi
+          if [ -n "$PROPERTY" ]; then
+            sed -i "s/<$PROPERTY>.*<\/$PROPERTY>/<$PROPERTY>$latest<\/$PROPERTY>/" pom.xml
+          fi
 
           # The branch lives as long as its pull request is open, and on after the pull request is
-          # closed unmerged. Either way, a branch with this README needs nothing more.
-          branch=follow-releases/$ARTIFACT
+          # closed unmerged. Either way, a branch with these files needs nothing more.
+          branch=follow-releases/$ARTIFACT${LINE:+-$LINE}
           if git fetch --quiet --depth 1 origin "refs/heads/$branch" 2> /dev/null &&
-            git diff --quiet FETCH_HEAD -- README.md; then
+            git diff --quiet FETCH_HEAD -- README.md pom.xml; then
             echo "$branch names $latest already."
             exit 0
           fi
           git diff
 
+          if [ -n "$PROPERTY" ]; then
+            title="Test with $ARTIFACT $latest"
+            what="The tests on the $LINE line use $ARTIFACT $latest"
+            if [ "$README" = true ]; then
+              what="$what, and the README's examples name it"
+            fi
+          else
+            title="Show $ARTIFACT $latest in the README"
+            what="The examples name $ARTIFACT $latest"
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit --all --quiet --file - <<COMMIT
-          Show $ARTIFACT $latest in the README
+          $title
 
-          The examples name $ARTIFACT $latest, which
-          openjavaformat/$ARTIFACT released on $published. Made by the
-          "$GITHUB_WORKFLOW" workflow:
+          $what. openjavaformat/$ARTIFACT released it on $published.
+          Made by the "$GITHUB_WORKFLOW" workflow:
           $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
           COMMIT
           gh auth setup-git
