@@ -9,6 +9,12 @@ updates:
     target-branch: "main"
     cooldown:
       default-days: 7
+    groups:
+      # CodeQL fails when its init and analyze steps run different versions. Updated one per pull request,
+      # the first to merge left main on a mixed pair and failed the CodeQL run until the other merged.
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
 
   - package-ecosystem: "maven"
     directory: "/"
