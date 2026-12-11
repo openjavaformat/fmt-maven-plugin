@@ -87,7 +87,7 @@
       does. Builds that use the plugin name their own version.
     -->
     <open-java-format-17.version>17.1.0</open-java-format-17.version>
-    <open-java-format-21.version>21.1.3</open-java-format-21.version>
+    <open-java-format-21.version>21.1.4</open-java-format-21.version>
     <open-java-format.version>${open-java-format-17.version}</open-java-format.version>
     <!-- What JReleaser does: deploy to Maven Central, unless the github-release profile below is active. -->
     <jreleaser.central.deploy>ALWAYS</jreleaser.central.deploy>
