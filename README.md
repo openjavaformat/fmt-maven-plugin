@@ -267,6 +267,10 @@ Maven has to run on JDK 17 or newer, and the `open-java-format` version you name
 
 `mvn verify` runs the unit tests and the integration tests, the projects in `src/test/resources`, with the formatter's 17 line, which runs on JDK 17 and newer. `-P open-java-format-21` runs them with the 21 line instead, on JDK 21 or newer. CI runs the 17 line on JDK 17 and the 21 line on JDK 21 and 25, and [follow-releases.yml](.github/workflows/follow-releases.yml) moves each line in `pom.xml` to its latest release.
 
+### Merging pull requests
+
+A pull request is merged by itself once abashev has commented `approve` on it and `build` passes, [as in the docs repository](https://github.com/openjavaformat/docs#merging-pull-requests).
+
 ### Releasing
 
 A tag is a release: pushing a four-number tag, `X.Y.Z.N`, makes [release.yml](.github/workflows/release.yml) build that version, sign it and publish it to Maven Central. The repository secrets it needs come from 1Password with `mise run gh:secrets`.
