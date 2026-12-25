@@ -4,15 +4,9 @@ name: Follow releases
 # pom.xml the version of each formatter line the tests use: the 17 line and the 21 line. Once an hour
 # this compares each with the highest published GitHub release of openjavaformat/<artifact> in that
 # line, not with the one GitHub marks Latest: a 17.x release is never marked so. When a new release
-# is out, the files are changed on the branch follow-releases/<artifact>[-<line>], and a pull request
-# for it is opened, approved and set to merge once build passes, the way Dependabot's are: main
-# takes no direct pushes. A new 21.x moves the README and the tests together, so the README names it
-# only once the plugin passed its tests with it.
-#
-# BOT_PAT pushes the branch, opens the pull request and turns on auto-merge: a push or a pull request
-# made with the workflow's own token starts no workflow runs, so build would never run on the pull
-# request, nor anything on main after the merge. The workflow's own token approves, because BOT_PAT's
-# account opened the pull request and cannot approve it.
+# is out, the files are changed on the branch follow-releases/<artifact>[-<line>], and openjavaformat-bot
+# opens a pull request, which automerge.yml approves and queues. A new 21.x moves the README and the
+# tests together, so the README names it only once the plugin passed its tests with it.
 
 on:
   schedule:
@@ -27,7 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read # check out the README and pom.xml
-      pull-requests: write # approve the pull request
     strategy:
       fail-fast: false
       matrix:
@@ -51,6 +44,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: bot
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write # the force push can bring in workflow changes from main
+
       - name: Open a pull request when a new release is out
         shell: bash
         env:
@@ -58,8 +60,7 @@ jobs:
           LINE: ${{ matrix.line }}
           README: ${{ matrix.readme }}
           PROPERTY: ${{ matrix.property }}
-          GH_TOKEN: ${{ github.token }}
-          BOT_PAT: ${{ secrets.BOT_PAT }}
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
         run: |
           # The highest published release of the line. Not the latest by date: a fix for an older line
           # can come out after a newer line started.
@@ -123,15 +124,15 @@ jobs:
           $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
           COMMIT
           gh auth setup-git
-          GH_TOKEN=$BOT_PAT git push --force origin "HEAD:refs/heads/$branch"
+          # Before the push: a branch left without a pull request would hold back the next run.
+          number=$(gh pr list --head "$branch" --json number --jq '.[].number')
+          git push --force origin "HEAD:refs/heads/$branch"
           title=$(git log -1 --format=%s)
           body=$(git log -1 --format=%b)
-          number=$(gh pr list --head "$branch" --json number --jq '.[].number')
           if [ -n "$number" ]; then
             # Released again while the pull request was open: it now carries the newer version.
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$number" -f title="$title" -f body="$body" > /dev/null
           else
-            url=$(GH_TOKEN=$BOT_PAT gh pr create --head "$branch" --title "$title" --body "$body")
-            gh pr review --approve "$url"
-            GH_TOKEN=$BOT_PAT gh pr merge --auto --squash "$url"
+            gh pr create --head "$branch" --title "$title" --body "$body" ||
+              { git push origin --delete "$branch"; exit 1; }
           fi

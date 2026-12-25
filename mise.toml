@@ -8,25 +8,14 @@ java = "temurin-17"
 # (authenticated with admin on this repository) and the 1Password CLI (`op signin` first).
 
 [tasks."gh:secrets"]
-description = "Set the repository's Actions and Dependabot secrets from 1Password (op)"
+description = "Set the repository's release secrets from 1Password (op)"
 shell = "bash -c"
 quiet = true                 # suppress mise's `[task] $ <first line>` command echo
 env = { NO_COLOR = "1" }     # suppress gh's OSC-11 terminal-background probe
 run = """
 set -euo pipefail
 
-# BOT_PAT is consumed by update-pr-branch.yml, by the auto-merge step of dependabot-automerge.yml
-# and by follow-releases.yml, and it cannot be GITHUB_TOKEN: a push made with GITHUB_TOKEN starts no
-# workflow runs, so a branch would be brought up to date — or a pull request opened or merged — and
-# then never re-checked.
-#
-# The token needs these repository permissions:
-#   Pull requests  Write   PUT /repos/{owner}/{repo}/pulls/{n}/update-branch requires it
-#   Contents       Write   pushing the updated branch and the merge commit
-#
-# It is written to BOTH secret stores. A run triggered by a Dependabot event cannot read Actions
-# secrets at all — it reads the Dependabot store instead — so a token present only in Actions
-# expands to an empty string there, and gh fails with "set the GH_TOKEN environment variable".
+# The credentials of openjavaformat-bot come from github-settings-as-code.
 #
 # --repo, because a fork's checkout usually has an upstream remote next to origin, and gh refuses
 # to guess.
@@ -56,8 +45,6 @@ apply() {
     echo "✓ $name set ($store)"
   done
 }
-
-apply BOT_PAT 'op://Private/open-java-format/GitHub/BOT_PAT'
 
 # What .github/workflows/release.yml signs and publishes with: the Central Portal token and the signing
 # key, the same ones open-java-format itself is released with. Actions only: a Dependabot run never
