@@ -59,7 +59,7 @@ jobs:
   build:
     name: build
     needs: test
-    if: ${{ !cancelled() }}
+    if: ${{ always() }} # skipped would count as passed
     runs-on: ubuntu-latest
     steps:
       - name: Check that every leg passed
