@@ -22,10 +22,7 @@ set -euo pipefail
 repo="$(git remote get-url origin | sed -E 's#(git@github\\.com:|https://github\\.com/)##; s#\\.git$##')"
 
 apply() {
-  # Third argument: which secret stores to write to. A plain string rather than a bash array: mise
-  # renders this script through Tera first, and the array-length syntax — a dollar, a brace and a hash —
-  # opens a Tera comment that is never closed, so the whole task fails to render.
-  local name="$1" ref="$2" stores="${3:-actions dependabot}" value
+  local name="$1" ref="$2" value
   if [[ "$ref" == *TODO* ]]; then
     echo "– $name: op reference still contains TODO, skipping"; return
   fi
@@ -40,17 +37,15 @@ apply() {
     echo "✗ $name: $ref is empty — fill it in 1Password first" >&2
     return 1
   fi
-  for store in $stores; do
-    gh secret set "$name" --app "$store" --repo "$repo" --body "$value"
-    echo "✓ $name set ($store)"
-  done
+  gh secret set "$name" --app actions --repo "$repo" --body "$value"
+  echo "✓ $name set"
 }
 
 # What .github/workflows/release.yml signs and publishes with: the Central Portal token and the signing
 # key, the same ones open-java-format itself is released with. Actions only: a Dependabot run never
 # releases, and the signing key has no business being readable from one.
-apply JRELEASER_MAVENCENTRAL_USERNAME 'op://Private/open-java-format/GitHub/JRELEASER_MAVENCENTRAL_USERNAME' actions
-apply JRELEASER_MAVENCENTRAL_PASSWORD 'op://Private/open-java-format/GitHub/JRELEASER_MAVENCENTRAL_PASSWORD' actions
-apply JRELEASER_GPG_SECRET_KEY 'op://Private/open-java-format/GitHub/JRELEASER_GPG_SECRET_KEY' actions
-apply JRELEASER_GPG_PASSPHRASE 'op://Private/open-java-format/GitHub/JRELEASER_GPG_PASSPHRASE' actions
+apply JRELEASER_MAVENCENTRAL_USERNAME 'op://Private/open-java-format/GitHub/JRELEASER_MAVENCENTRAL_USERNAME'
+apply JRELEASER_MAVENCENTRAL_PASSWORD 'op://Private/open-java-format/GitHub/JRELEASER_MAVENCENTRAL_PASSWORD'
+apply JRELEASER_GPG_SECRET_KEY 'op://Private/open-java-format/GitHub/JRELEASER_GPG_SECRET_KEY'
+apply JRELEASER_GPG_PASSPHRASE 'op://Private/open-java-format/GitHub/JRELEASER_GPG_PASSPHRASE'
 """
